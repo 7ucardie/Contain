@@ -54,6 +54,16 @@ src/gui.rs         the window: what to act on, the actions, the dialog, the jour
 src/menu.rs        the suite's menu types
 ```
 
+## From crates.io
+
+Published as `patina-contain` when a release is made:
+
+```sh
+cargo install patina-contain
+```
+
+It installs `contain`; the library is still called `contain` in Rust code.
+
 ## Support
 
 Free and open source (MIT). [Sponsor on GitHub](https://github.com/sponsors/evandervecht) if it helps you.

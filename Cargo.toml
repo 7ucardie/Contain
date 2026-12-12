@@ -1,5 +1,5 @@
 [package]
-name = "contain"
+name = "patina-contain"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.95"
@@ -8,6 +8,14 @@ license = "MIT"
 keywords = ["macos", "security", "incident-response", "quarantine", "firewall"]
 categories = ["os::macos-apis", "gui"]
 repository = "https://github.com/7ucardie/Contain"
+
+# The crate is patina-contain on crates.io; the library and the program keep their names.
+[lib]
+name = "contain"
+
+[[bin]]
+name = "contain"
+path = "src/main.rs"
 
 [dependencies]
 # The same eframe as Patina and its apps: two versions of egui cannot share a window.
