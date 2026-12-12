@@ -642,14 +642,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "contain"
-version = "0.1.0"
-dependencies = [
- "eframe",
- "libc",
-]
-
-[[package]]
 name = "core-foundation"
 version = "0.9.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2354,6 +2346,14 @@ name = "parlance"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "73072a9470554c8e794778acece2312661218aaabb635600957d952cf01c716e"
+
+[[package]]
+name = "patina-contain"
+version = "0.1.0"
+dependencies = [
+ "eframe",
+ "libc",
+]
 
 [[package]]
 name = "peniko"
