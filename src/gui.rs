@@ -424,11 +424,13 @@ impl App {
                 .num_columns(3)
                 .spacing([10.0, 6.0])
                 .show(ui, |ui| {
+                    // A text field in a grid is never wider than its column, which starts at the
+                    // grid's minimum and so stayed there: the fields get their size explicitly.
+                    let row = ui.spacing().interact_size.y;
                     ui.label("Process");
-                    let r = ui.add(
-                        egui::TextEdit::singleline(&mut self.pid)
-                            .hint_text("pid")
-                            .desired_width(120.0),
+                    let r = ui.add_sized(
+                        [120.0, row],
+                        egui::TextEdit::singleline(&mut self.pid).hint_text("pid"),
                     );
                     if r.lost_focus() || r.changed() && self.pid.trim().parse::<i32>().is_ok() {
                         self.look();
@@ -445,10 +447,9 @@ impl App {
                     };
                     ui.end_row();
                     ui.label("File");
-                    ui.add(
-                        egui::TextEdit::singleline(&mut self.file)
-                            .hint_text("/path/to/file")
-                            .desired_width(320.0),
+                    ui.add_sized(
+                        [420.0, row],
+                        egui::TextEdit::singleline(&mut self.file).hint_text("/path/to/file"),
                     );
                     let check = quarantine::check(std::path::Path::new(self.file.trim()));
                     match (&check, self.file.trim().is_empty()) {
@@ -458,10 +459,10 @@ impl App {
                     };
                     ui.end_row();
                     ui.label("Address");
-                    ui.add(
-                        egui::TextEdit::singleline(&mut self.address)
-                            .hint_text("203.0.113.9")
-                            .desired_width(200.0),
+                    // Room for an IPv6 address.
+                    ui.add_sized(
+                        [280.0, row],
+                        egui::TextEdit::singleline(&mut self.address).hint_text("203.0.113.9"),
                     );
                     match (
                         firewall::parse_address(&self.address),
