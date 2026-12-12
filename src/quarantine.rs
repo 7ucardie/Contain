@@ -15,16 +15,18 @@ pub fn check(original: &Path) -> Result<(), String> {
     if !original.is_absolute() {
         return Err("the path must be absolute".into());
     }
-    let meta =
-        std::fs::symlink_metadata(original).map_err(|e| format!("{}: {e}", original.display()))?;
-    if !meta.is_file() {
-        return Err("only a single file can go in quarantine, not a folder or a link".into());
-    }
+    // The system's own files first: some are links (/usr/bin/true on Ubuntu), and the reason
+    // should be the right one.
     let s = original.to_string_lossy();
     for system in ["/System/", "/usr/", "/bin/", "/sbin/", "/Library/Apple/"] {
         if s.starts_with(system) && !s.starts_with("/usr/local/") {
             return Err("a file of the operating system is never moved".into());
         }
+    }
+    let meta =
+        std::fs::symlink_metadata(original).map_err(|e| format!("{}: {e}", original.display()))?;
+    if !meta.is_file() {
+        return Err("only a single file can go in quarantine, not a folder or a link".into());
     }
     if !crate::journal::clean(&s) {
         return Err("a path with a tab or a line break cannot be recorded".into());
