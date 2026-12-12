@@ -15,8 +15,9 @@ you said yes.
 - **Every action asks first**, in a dialog that says exactly what happens and whether it can be undone.
 - **Every action is in the journal**, with Undo where it exists. The journal is a small file in
   `~/Library/Application Support/Contain` (`~/.local/share/contain` on Linux), next to the quarantine.
-- **Never started by AI.** Contain has no command line and no tool in Patina's AI mode. Another app
-  can hand it a process, file or address; acting still takes your click and your yes.
+- **Never started by AI.** Contain has no tool in Patina's AI mode, and nothing on its command line
+  names a target or acts: the one argument it reads is `--patina-module`, which Patina passes. Another
+  app can hand it a process, file or address; acting still takes your click and your yes.
 - **Never the wrong process.** A pid is checked against the start time Contain saw before any signal,
   so a pid given to another program in the meantime is left alone. Only your own processes: Contain
   never uses sudo for signals.
@@ -26,6 +27,33 @@ you said yes.
   parses as an IP address reaches the rules.
 
 **Flows:** [docs/FLOWS.md](docs/FLOWS.md) shows an action and Undo step by step.
+
+## Install
+
+Download `contain-<version>-darwin-arm64.tar.gz` (Apple silicon) or `-darwin-amd64.tar.gz` (Intel)
+from the [latest release](https://github.com/7ucardie/Contain/releases/latest), unpack it and move
+`Contain.app` to Applications. `SHA256SUMS` in the release lists the checksum of each file. The app is
+not signed with a Developer ID yet: the first time, macOS refuses to open it; allow it under System
+Settings › Privacy & Security › Open Anyway.
+
+Or [build it yourself](#build). A tag `vX.Y.Z` that matches the version in Cargo.toml makes a release:
+the Release workflow runs CI, builds both archives and publishes them.
+
+## As a Patina module
+
+Patina installs Contain from its Apps window and runs `contain --patina-module`: Contain without a
+window of its own, drawn inside Patina's. Patina sends it the mouse, the keyboard and its theme over
+stdin; Contain answers with what it drew and its Contain menu over stdout (the protocol is
+src/module.rs, the same file in Patina and every module). Lookups and actions run in that process, and
+it quits when Patina tells it to or goes away.
+
+Scout, Redline and Relay offer **Contain…** on a process, a file or an address: Patina opens Contain
+with it filled in, and nothing more. The action still takes your click and the dialog's yes, and lands
+in the same journal as in Contain's own window. Patina's AI mode never reaches Contain.
+
+Blocking works the same as a module: the pf line goes to `osascript`, and macOS shows its own
+administrator's password dialog, from the module's process as from the app's. Contain never asks for
+the password itself, and as a module it takes its look from Patina.
 
 ## Why a separate app
 
@@ -42,6 +70,7 @@ for now.
 
 ```sh
 cargo run --release
+sh packaging/macos-app.sh target/release/contain 0.1.0 out   # out/Contain.app, signed ad hoc
 cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked
 ```
 
@@ -54,6 +83,9 @@ src/quarantine.rs  moving a file in and back out
 src/firewall.rs    pf rules in Contain's anchor, loaded with the administrator's consent
 src/gui.rs         the window: what to act on, the actions, the dialog, the journal
 src/menu.rs        the suite's menu types
+src/module.rs      the Patina module protocol, copied verbatim from Patina
+tests/module.rs    the binary run as a module: hello, frames, a jump, Quit
+packaging/         Contain.app for the release
 ```
 
 ## From crates.io

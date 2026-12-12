@@ -16,6 +16,16 @@ flowchart TD
     H --> I["A line in the journal"]
 ```
 
+## Handed over by another app
+
+```mermaid
+flowchart TD
+    A["Contain… in Scout, Redline or Relay<br/>(on a process, a file or an address)"] --> B["Patina opens Contain:<br/>compiled in, or contain --patina-module"]
+    B --> C["What to act on is filled in;<br/>nothing is done"]
+    C --> D["Your click on an action,<br/>then the dialog, as above"]
+    E["Patina's AI mode"] -. "never reaches Contain" .-> B
+```
+
 ## Undo
 
 ```mermaid

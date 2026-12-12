@@ -619,6 +619,46 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+/// Contain as a module of the Patina window: this process looks up and acts, Patina shows what it
+/// drew. Returns when Patina says Quit or goes away.
+#[cfg(target_os = "macos")]
+pub fn serve_module() -> std::io::Result<()> {
+    crate::module::serve("Contain", env!("CARGO_PKG_VERSION"), App::embedded)
+}
+
+#[cfg(target_os = "macos")]
+impl crate::module::Module for App {
+    fn logic(&mut self, ctx: &egui::Context, active: bool) {
+        App::logic(self, ctx, active);
+    }
+
+    fn ui(&mut self, ui: &mut egui::Ui) {
+        App::ui(self, ui);
+    }
+
+    fn menus(&self) -> Vec<Menu> {
+        App::menus(self)
+    }
+
+    fn menu_action(&mut self, ctx: &egui::Context, id: &str) {
+        App::menu_action(self, ctx, id);
+    }
+
+    fn take_links(&mut self) -> Vec<crate::module::Link> {
+        Vec::new()
+    }
+
+    /// A jump from another app only fills in what to act on; the dialog still asks.
+    fn open(&mut self, request: crate::module::Request) {
+        use crate::module::Request;
+        match request {
+            Request::Pid(pid) => self.show_target(Target::Process(pid)),
+            Request::Search(text) => self.show_search(&text),
+            Request::Folder(path) => self.show_target(Target::File(path)),
+        }
+    }
+}
+
 struct Window(App);
 
 impl eframe::App for Window {
@@ -703,6 +743,37 @@ mod tests {
             .map(|a| a.1.to_string())
             .collect();
         assert_eq!(labels, want);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn opening_from_patina_only_fills_in() {
+        use crate::module::{Module, Request};
+        let on_disk = || journal::dir().and_then(|d| std::fs::read(d.join("journal")).ok());
+        let before = on_disk();
+        let ctx = egui::Context::default();
+        let mut app = App::embedded(&ctx);
+        let journal = app.journal.clone();
+        let me = std::process::id() as i32;
+        app.open(Request::Pid(me));
+        app.open(Request::Search("203.0.113.9".into()));
+        app.open(Request::Folder(PathBuf::from("/tmp/contain-test-nothing")));
+        assert_eq!(app.pid, me.to_string());
+        assert_eq!(app.address, "203.0.113.9");
+        assert_eq!(app.file, "/tmp/contain-test-nothing");
+        // The lookup runs on a thread; wait for its answer, then check nothing else came.
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while app.looked.is_none() && std::time::Instant::now() < until {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            Module::logic(&mut app, &ctx, true);
+        }
+        assert_eq!(app.proc().map(|p| p.pid), Some(me));
+        assert_eq!(app.pending, None);
+        assert!(!app.busy);
+        assert_eq!(app.note, None);
+        assert_eq!(app.journal, journal);
+        assert_eq!(on_disk(), before);
+        assert!(Module::take_links(&mut app).is_empty());
     }
 
     #[test]
