@@ -1,0 +1,21 @@
+[package]
+name = "contain"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+description = "The one app of the Patina suite that acts: pause, end or quarantine what you do not trust, and block an address, each behind a dialog, in a journal with Undo"
+license = "MIT"
+keywords = ["macos", "security", "incident-response", "quarantine", "firewall"]
+categories = ["os::macos-apis", "gui"]
+repository = "https://github.com/7ucardie/Contain"
+
+[dependencies]
+# The same eframe as Patina and its apps: two versions of egui cannot share a window.
+eframe = "0.38.0"
+# kill(2) for pause, resume and end, after the start time is checked.
+libc = "0.2.191"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = true

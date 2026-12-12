@@ -1,0 +1,139 @@
+//! A file in quarantine: moved into Contain's own folder with its permissions taken down to read and
+//! write for its owner, so nothing runs it from where it was. Restore puts it back as it was, and
+//! refuses when something else now has its place.
+
+use std::path::{Path, PathBuf};
+
+/// Where the file with this journal id goes: its own folder, so two files of one name never meet.
+pub fn stored_path(root: &Path, id: u64, original: &Path) -> Option<PathBuf> {
+    let name = original.file_name()?;
+    Some(root.join("quarantine").join(id.to_string()).join(name))
+}
+
+/// What is refused before anything moves.
+pub fn check(original: &Path) -> Result<(), String> {
+    if !original.is_absolute() {
+        return Err("the path must be absolute".into());
+    }
+    let meta =
+        std::fs::symlink_metadata(original).map_err(|e| format!("{}: {e}", original.display()))?;
+    if !meta.is_file() {
+        return Err("only a single file can go in quarantine, not a folder or a link".into());
+    }
+    let s = original.to_string_lossy();
+    for system in ["/System/", "/usr/", "/bin/", "/sbin/", "/Library/Apple/"] {
+        if s.starts_with(system) && !s.starts_with("/usr/local/") {
+            return Err("a file of the operating system is never moved".into());
+        }
+    }
+    if !crate::journal::clean(&s) {
+        return Err("a path with a tab or a line break cannot be recorded".into());
+    }
+    Ok(())
+}
+
+/// Moves across disks too: a rename where it can, else a copy that is checked and then removed.
+fn move_file(from: &Path, to: &Path) -> std::io::Result<()> {
+    match std::fs::rename(from, to) {
+        Ok(()) => Ok(()),
+        Err(_) => {
+            std::fs::copy(from, to)?;
+            if std::fs::metadata(from)?.len() != std::fs::metadata(to)?.len() {
+                let _ = std::fs::remove_file(to);
+                return Err(std::io::Error::other("the copy is not complete"));
+            }
+            std::fs::remove_file(from)
+        }
+    }
+}
+
+/// Puts a file in quarantine; returns where it went and its permission bits before.
+pub fn put(root: &Path, id: u64, original: &Path) -> Result<(PathBuf, u32), String> {
+    check(original)?;
+    let stored = stored_path(root, id, original).ok_or("no file name")?;
+    let mode = mode_of(original);
+    std::fs::create_dir_all(stored.parent().ok_or("no folder")?).map_err(|e| e.to_string())?;
+    move_file(original, &stored).map_err(|e| format!("could not move it: {e}"))?;
+    set_mode(&stored, 0o600);
+    Ok((stored, mode))
+}
+
+/// Back where it was, with its permissions.
+pub fn restore(original: &Path, stored: &Path, mode: u32) -> Result<(), String> {
+    if original.exists() {
+        return Err(format!(
+            "{} exists again: move that away first",
+            original.display()
+        ));
+    }
+    if let Some(parent) = original.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    move_file(stored, original).map_err(|e| format!("could not move it back: {e}"))?;
+    set_mode(original, mode);
+    if let Some(dir) = stored.parent() {
+        let _ = std::fs::remove_dir(dir);
+    }
+    Ok(())
+}
+
+#[cfg(unix)]
+fn mode_of(p: &Path) -> u32 {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::metadata(p)
+        .map(|m| m.permissions().mode() & 0o7777)
+        .unwrap_or(0o644)
+}
+
+#[cfg(unix)]
+fn set_mode(p: &Path, mode: u32) {
+    use std::os::unix::fs::PermissionsExt;
+    let _ = std::fs::set_permissions(p, std::fs::Permissions::from_mode(mode));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_goes_in_and_comes_back_as_it_was() {
+        let dir = std::env::temp_dir().join(format!("contain-q-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("Downloads")).unwrap();
+        let file = dir.join("Downloads/installer");
+        std::fs::write(&file, b"#!/bin/sh\necho hi\n").unwrap();
+        set_mode(&file, 0o755);
+        let (stored, mode) = put(&dir, 7, &file).unwrap();
+        assert_eq!(mode, 0o755);
+        assert!(!file.exists());
+        assert_eq!(stored, dir.join("quarantine/7/installer"));
+        assert_eq!(mode_of(&stored), 0o600, "no longer executable");
+        std::fs::write(&file, b"new").unwrap();
+        assert!(
+            restore(&file, &stored, mode)
+                .unwrap_err()
+                .contains("exists again")
+        );
+        std::fs::remove_file(&file).unwrap();
+        restore(&file, &stored, mode).unwrap();
+        assert_eq!(mode_of(&file), 0o755);
+        assert_eq!(std::fs::read(&file).unwrap(), b"#!/bin/sh\necho hi\n");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn what_is_never_moved() {
+        assert!(check(Path::new("relative/file")).is_err());
+        assert!(
+            check(Path::new("/usr/bin/true"))
+                .unwrap_err()
+                .contains("operating system")
+        );
+        assert!(
+            check(&std::env::temp_dir())
+                .unwrap_err()
+                .contains("single file")
+        );
+        assert!(check(Path::new("/no/such/file")).is_err());
+    }
+}
