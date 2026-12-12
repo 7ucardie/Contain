@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call: # the Release workflow checks the tag first
 
 permissions:
   contents: read
@@ -27,3 +28,10 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --locked
+      - name: App bundle builds
+        if: runner.os == 'macOS'
+        run: |
+          cargo build --release --locked
+          v="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+          sh packaging/macos-app.sh target/release/contain "$v" target/app
+          codesign --verify --strict target/app/Contain.app
