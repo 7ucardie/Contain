@@ -25,6 +25,8 @@ you said yes.
   asks for an administrator's password in its own dialog; Contain never sees it. Only something that
   parses as an IP address reaches the rules.
 
+**Flows:** [docs/FLOWS.md](docs/FLOWS.md) shows an action and Undo step by step.
+
 ## Why a separate app
 
 The rest of the suite promises to only read. Keeping every action here means you can leave Contain
