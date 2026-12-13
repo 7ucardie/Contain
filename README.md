@@ -39,7 +39,7 @@ Settings › Privacy & Security › Open Anyway.
 Or [build it yourself](#build). A tag `vX.Y.Z` that matches the version in Cargo.toml makes a release:
 the Release workflow runs CI, builds both archives and publishes them.
 
-A release can also be started from GitHub's Actions tab, on a phone too: Release › Run workflow, with the tag (it must match the version in Cargo.toml). The same run publishes `patina-contain` to crates.io when the repository has the `CARGO_REGISTRY_TOKEN` secret.
+A release can also be started from GitHub's Actions tab, on a phone too: Release › Run workflow, with the tag (it must match the version in Cargo.toml). Publishing `patina-contain` to crates.io comes after, by hand, once the release has been tried: Publish › Run workflow publishes the commit of the release whose version is in Cargo.toml, and refuses when that release is not published yet. It needs the repository secret `CARGO_REGISTRY_TOKEN`.
 
 ## As a Patina module
 
