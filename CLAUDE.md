@@ -52,7 +52,8 @@ never runs `pfctl` or asks for a password. Fixtures use documentation addresses 
   ever show one, go through `module::ask` and `module::answer`, never rfd directly.
 - Releases come from a tag `vX.Y.Z` equal to the version in Cargo.toml, pushed or given to Run
   workflow: .github/workflows/release.yml runs CI, then bundles Contain.app with packaging/macos-app.sh for both Mac architectures, signed ad
-  hoc only, and publishes `patina-contain` to crates.io when `CARGO_REGISTRY_TOKEN` is set.
+  hoc only. Publishing `patina-contain` to crates.io is .github/workflows/publish.yml, by hand, only for
+  a version whose release is published, and from that release's tag.
 - src/suite.rs is the Patina suite as an app on its own shows it, the same file in every app: change
   it in all of them at once. Its window and entry are only in the standalone window, never embedded.
 - Comment only the why. Update README.md when an action, a rule or a script changes.
