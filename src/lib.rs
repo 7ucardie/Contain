@@ -13,6 +13,8 @@ pub mod menu;
 pub mod module;
 pub mod process;
 pub mod quarantine;
+/// The rest of the Patina suite, as the window on its own shows it; the same file in every app.
+pub mod suite;
 
 #[cfg(target_os = "macos")]
 pub use gui::serve_module;

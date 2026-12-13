@@ -53,4 +53,6 @@ never runs `pfctl` or asks for a password. Fixtures use documentation addresses 
 - Releases come from a tag `vX.Y.Z` equal to the version in Cargo.toml: .github/workflows/release.yml
   runs CI, then bundles Contain.app with packaging/macos-app.sh for both Mac architectures, signed ad
   hoc only.
+- src/suite.rs is the Patina suite as an app on its own shows it, the same file in every app: change
+  it in all of them at once. Its window and entry are only in the standalone window, never embedded.
 - Comment only the why. Update README.md when an action, a rule or a script changes.
