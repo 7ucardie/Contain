@@ -74,6 +74,13 @@ sh packaging/macos-app.sh target/release/contain 0.1.0 out   # out/Contain.app, 
 cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked
 ```
 
+## Bills of materials
+
+Every CI run stores what the build is made of under its Artifacts (`bom`): an SBOM and a CBOM (the
+cryptography the crates and the system programs bring), CycloneDX 1.7, and the SBOM again in 1.6 for
+tools that read no newer. They come from Patina's action, `.github/actions/bom`, pinned to a commit;
+see [Patina's README](https://github.com/7ucardie/Patina#bills-of-materials).
+
 ## Layout
 
 ```text
