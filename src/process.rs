@@ -162,8 +162,12 @@ mod tests {
         let p = look(pid).unwrap();
         assert_eq!(p.name, "sleep");
         signal(pid, &p.start, Signal::Stop).unwrap();
-        std::thread::sleep(std::time::Duration::from_millis(200));
-        assert!(look(pid).unwrap().stopped);
+        // The kernel shows the stop a moment later, longer on a busy CI runner: wait up to 5 s.
+        let stopped = (0..50).any(|_| {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            look(pid).unwrap().stopped
+        });
+        assert!(stopped);
         signal(pid, &p.start, Signal::Continue).unwrap();
         signal(pid, &p.start, Signal::Terminate).unwrap();
         child.wait().unwrap();
