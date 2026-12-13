@@ -1,6 +1,6 @@
 [package]
 name = "patina-contain"
-version = "0.1.1"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.95"
 description = "The one app of the Patina suite that acts: pause, end or quarantine what you do not trust, and block an address, each behind a dialog, in a journal with Undo"
