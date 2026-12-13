@@ -74,6 +74,16 @@ sh packaging/macos-app.sh target/release/contain 0.1.0 out   # out/Contain.app, 
 cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked
 ```
 
+## Part of the Patina suite
+
+Contain works on its own, and is one of the apps of the [Patina suite](https://7ucardie.github.io/Patina/):
+Redline (processes), RustDU (disk), Hangar (AI coding projects), Ignition (startup items), Spare
+(backups), Relay (network), Scout (what stands out), Lookout (other computers and clusters) and
+Contain (acting, after asking). [Patina](https://github.com/7ucardie/Patina) runs them in one window,
+with one menu bar and links from one app to another. In Contain on its own, "Part of the Patina suite" at the bottom right of the window lists the
+others, opens the ones you have installed and links to the download of the rest; inside Patina it is
+not shown. The list is src/suite.rs, the same file in every app.
+
 ## Bills of materials
 
 Every CI run stores what the build is made of under its Artifacts (`bom`): an SBOM and a CBOM (the
