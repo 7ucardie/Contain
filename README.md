@@ -30,6 +30,8 @@ you said yes.
 
 ## Install
 
+On a Mac, the app needs macOS 26 or newer.
+
 Download `contain-<version>-darwin-arm64.tar.gz` (Apple silicon) or `-darwin-amd64.tar.gz` (Intel)
 from the [latest release](https://github.com/7ucardie/Contain/releases/latest), unpack it and move
 `Contain.app` to Applications. `SHA256SUMS` in the release lists the checksum of each file. The app is signed with a Developer ID and notarized by Apple, so macOS opens it
