@@ -10,7 +10,7 @@ you said yes.
 | End a process | `SIGTERM`: it is asked to quit and may save first | none |
 | Force end a process | `SIGKILL`: it stops at once | none |
 | Quarantine a file | Moved into Contain's folder, permissions down to read and write for you | Restore, with its old permissions |
-| Block an address | macOS's firewall (pf) drops all traffic to and from it, for every app | Unblock |
+| Block an address | macOS's firewall (pf) drops all traffic to and from it, for every app, until this Mac restarts | Unblock |
 
 - **Every action asks first**, in a dialog that says exactly what happens and whether it can be undone.
 - **Every action is in the journal**, with Undo where it exists. The journal is a small file in
