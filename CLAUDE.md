@@ -25,6 +25,10 @@ never runs `pfctl` or asks for a password. Fixtures use documentation addresses 
 
 ## Rules
 
+- Code by [ponytail](https://github.com/DietrichGebert/ponytail): the smallest change that fully solves the task.
+  In this order: leave it out, reuse what is here, std or macOS itself, a crate already in Cargo.toml, and only
+  then new code. No new dependency for a few lines, no option or abstraction nobody asked for; deleting beats
+  adding. Never cut checks on input from outside, errors that would lose data, security, accessibility or tests.
 - Contain acts only after the user confirmed a dialog that says exactly what happens and whether it can
   be undone (`explain`). Every action is a line in the journal (src/journal.rs); everything but ending
   a process has Undo.
@@ -52,8 +56,8 @@ never runs `pfctl` or asks for a password. Fixtures use documentation addresses 
   ever show one, go through `module::ask` and `module::answer`, never rfd directly.
 - Releases come from a tag `vX.Y.Z` equal to the version in Cargo.toml, pushed or given to Run
   workflow: .github/workflows/release.yml runs CI, then bundles Contain.app with packaging/macos-app.sh for both Mac architectures, signed with the
-  Developer ID and notarized when the signing secrets are set, ad hoc otherwise. Publishing `patina-contain` to crates.io is .github/workflows/publish.yml, by hand, only for
-  a version whose release is published, and from that release's tag.
+  Developer ID and notarized when the signing secrets are set, ad hoc otherwise. Publishing `patina-contain` to crates.io is Patina's
+  Publish apps, only for a version whose release is published, and from that release's tag.
 - src/suite.rs is the Patina suite as an app on its own shows it, the same file in every app: change
   it in all of them at once. Its window and entry are only in the standalone window, never embedded.
 - Comment only the why. Update README.md when an action, a rule or a script changes.

@@ -140,10 +140,6 @@ impl App {
         }
     }
 
-    pub fn is_embedded(&self) -> bool {
-        self.embedded
-    }
-
     pub fn take_links(&mut self) -> Vec<Link> {
         Vec::new()
     }
