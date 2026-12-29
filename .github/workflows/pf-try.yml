@@ -1,0 +1,25 @@
+name: pf try
+on:
+  push:
+    branches: [pf-try]
+permissions:
+  contents: read
+jobs:
+  pf:
+    runs-on: macos-latest
+    steps:
+      - run: |
+          sw_vers -productVersion
+          line() { printf "/sbin/pfctl -a com.apple/250.Contain -f - <<'RULES' || exit 1\n%s\nRULES\n/sbin/pfctl -E\n/sbin/pfctl -s info | grep -q 'Status: Enabled' || { echo 'the firewall (pf) is not on' >&2; exit 1; }" "$1"; }
+          good='block drop out quick to 1.0.0.1
+          block drop in quick from 1.0.0.1'
+          curl -sk -m 8 -o /dev/null https://1.0.0.1; echo "before: curl $?"
+          sudo sh -c "$(line "$good")"; echo "good rule: exit $?"
+          curl -sk -m 8 -o /dev/null https://1.0.0.1; echo "blocked: curl $?"
+          curl -s -m 8 -o /dev/null https://github.com; echo "elsewhere: curl $?"
+          sudo pfctl -a com.apple/250.Contain -s rules
+          set +e
+          sudo sh -c "$(line 'block drop out quick to nonsense nonsense')"; echo "bad rule: exit $?"
+          sudo sh -c "/sbin/pfctl -a com.apple/250.Contain -F rules"; echo "unblock: exit $?"
+          curl -sk -m 8 -o /dev/null https://1.0.0.1; echo "after: curl $?"
+        shell: bash {0}
