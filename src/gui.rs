@@ -103,7 +103,6 @@ enum Msg {
 }
 
 pub struct App {
-    embedded: bool,
     journal: Vec<Entry>,
     pid: String,
     file: String,
@@ -119,13 +118,12 @@ pub struct App {
 
 impl App {
     pub fn embedded(ctx: &egui::Context) -> Self {
-        Self::new(ctx, true)
+        Self::new(ctx)
     }
 
-    pub fn new(ctx: &egui::Context, embedded: bool) -> Self {
+    pub fn new(ctx: &egui::Context) -> Self {
         let (tx, rx) = channel();
         App {
-            embedded,
             journal: journal::load(),
             pid: String::new(),
             file: String::new(),
@@ -611,12 +609,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     eframe::run_native(
         "Contain",
         opts,
-        Box::new(|cc| {
-            Ok(Box::new(Window(
-                App::new(&cc.egui_ctx, false),
-                Suite::default(),
-            )))
-        }),
+        Box::new(|cc| Ok(Box::new(Window(App::new(&cc.egui_ctx), Suite::default())))),
     )?;
     Ok(())
 }
@@ -742,7 +735,7 @@ mod tests {
 
     #[test]
     fn the_menu_is_the_same_list_as_the_buttons() {
-        let app = App::new(&egui::Context::default(), true);
+        let app = App::new(&egui::Context::default());
         let labels: Vec<String> = app.menus()[0]
             .items
             .iter()
