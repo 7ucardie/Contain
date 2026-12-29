@@ -49,12 +49,20 @@ fn move_file(from: &Path, to: &Path) -> std::io::Result<()> {
     }
 }
 
-/// Puts a file in quarantine; returns where it went and its permission bits before.
-pub fn put(root: &Path, id: u64, original: &Path) -> Result<(PathBuf, u32), String> {
+/// Puts a file in quarantine; returns where it went and its permission bits before. A folder that is
+/// already there holds another file: the next free number is taken, so nothing is ever replaced.
+pub fn put(root: &Path, mut id: u64, original: &Path) -> Result<(PathBuf, u32), String> {
     check(original)?;
-    let stored = stored_path(root, id, original).ok_or("no file name")?;
     let mode = mode_of(original);
-    std::fs::create_dir_all(stored.parent().ok_or("no folder")?).map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(root.join("quarantine")).map_err(|e| e.to_string())?;
+    let stored = loop {
+        let stored = stored_path(root, id, original).ok_or("no file name")?;
+        match std::fs::create_dir(stored.parent().ok_or("no folder")?) {
+            Ok(()) => break stored,
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => id += 1,
+            Err(e) => return Err(e.to_string()),
+        }
+    };
     move_file(original, &stored).map_err(|e| format!("could not move it: {e}"))?;
     set_mode(&stored, 0o600);
     Ok((stored, mode))
@@ -120,6 +128,23 @@ mod tests {
         restore(&file, &stored, mode).unwrap();
         assert_eq!(mode_of(&file), 0o755);
         assert_eq!(std::fs::read(&file).unwrap(), b"#!/bin/sh\necho hi\n");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_file_in_quarantine_is_never_replaced() {
+        let dir = std::env::temp_dir().join(format!("contain-two-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        for text in ["first", "second"] {
+            std::fs::create_dir_all(dir.join(text)).unwrap();
+            std::fs::write(dir.join(text).join("agent"), text).unwrap();
+            // Two windows that both think 1 is free.
+            put(&dir, 1, &dir.join(text).join("agent")).unwrap();
+        }
+        let read =
+            |id: &str| std::fs::read_to_string(dir.join("quarantine").join(id).join("agent"));
+        assert_eq!(read("1").unwrap(), "first");
+        assert_eq!(read("2").unwrap(), "second");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

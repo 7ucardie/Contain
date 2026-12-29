@@ -84,7 +84,7 @@ fn explain(p: &Pending, journal: &[Entry]) -> (String, String) {
         ),
         Pending::Block(a) => (
             format!("Block {a}?"),
-            "All traffic to and from this address is dropped by macOS's firewall (pf), for every app. macOS asks for an administrator's password. Unblock undoes it.".into(),
+            "All traffic to and from this address is dropped by macOS's firewall (pf), for every app. macOS asks for an administrator's password. It lasts until you unblock it or restart this Mac.".into(),
         ),
         Pending::Undo(id) => {
             let what = journal
@@ -98,12 +98,14 @@ fn explain(p: &Pending, journal: &[Entry]) -> (String, String) {
 
 enum Msg {
     Looked(Result<Proc, String>),
-    /// An action done: a new entry, or the id of one that was undone.
-    Done(Result<Option<Entry>, String>, Option<u64>),
+    /// An action done: what was done, and the journal with it, or why that could not be saved.
+    Done(Result<(String, Result<Vec<Entry>, String>), String>),
 }
 
 pub struct App {
     journal: Vec<Entry>,
+    /// When this Mac started: a block from before then is gone.
+    booted: i64,
     pid: String,
     file: String,
     address: String,
@@ -123,15 +125,17 @@ impl App {
 
     pub fn new(ctx: &egui::Context) -> Self {
         let (tx, rx) = channel();
+        let loaded = journal::dir().map_or(Ok(Vec::new()), |d| journal::load(&d));
         App {
-            journal: journal::load(),
+            note: loaded.as_ref().err().cloned().map(Err),
+            journal: loaded.unwrap_or_default(),
+            booted: journal::booted(),
             pid: String::new(),
             file: String::new(),
             address: String::new(),
             looked: None,
             pending: None,
             busy: false,
-            note: None,
             tx,
             rx,
             wake: ctx.clone(),
@@ -207,120 +211,13 @@ impl App {
         self.pending = Some(pending);
     }
 
-    fn next_id(&self) -> u64 {
-        self.journal.iter().map(|e| e.id).max().unwrap_or(0) + 1
-    }
-
     /// Runs what the dialog confirmed, on a thread.
     fn run(&mut self, p: Pending) {
         self.busy = true;
-        let id = self.next_id();
-        let at = now();
-        let blocked = journal::blocked(&self.journal);
-        let entry_of = move |action: Action| Entry {
-            id,
-            at,
-            action,
-            undone: false,
-        };
-        let journal = self.journal.clone();
+        let booted = self.booted;
         let (tx, wake) = (self.tx.clone(), self.wake.clone());
         std::thread::spawn(move || {
-            let (result, undone) = match p {
-                Pending::Signal(d, pr) => {
-                    let sig = match d {
-                        Do::Pause => Signal::Stop,
-                        Do::Resume => Signal::Continue,
-                        Do::End => Signal::Terminate,
-                        _ => Signal::Kill,
-                    };
-                    let r = process::signal(pr.pid, &pr.start, sig).map(|()| match d {
-                        Do::Pause => Some(entry_of(Action::Pause {
-                            pid: pr.pid,
-                            start: pr.start.clone(),
-                            name: pr.name.clone(),
-                        })),
-                        Do::End | Do::ForceEnd => Some(entry_of(Action::End {
-                            pid: pr.pid,
-                            start: pr.start.clone(),
-                            name: pr.name.clone(),
-                            force: d == Do::ForceEnd,
-                        })),
-                        _ => None,
-                    });
-                    // Resuming by hand undoes the pause of that process, if Contain made it.
-                    let undone = (d == Do::Resume)
-                        .then(|| {
-                            journal.iter().rev().find(|e| {
-                                !e.undone
-                                    && matches!(&e.action, Action::Pause { pid, start, .. } if *pid == pr.pid && *start == pr.start)
-                            })
-                        })
-                        .flatten()
-                        .map(|e| e.id);
-                    (r, undone)
-                }
-                Pending::Quarantine(path) => {
-                    let r = journal::dir()
-                        .ok_or("no home folder".to_string())
-                        .and_then(|root| {
-                            quarantine::put(&root, id, &path).map(|(stored, mode)| {
-                                Some(entry_of(Action::Quarantine {
-                                    original: path.to_string_lossy().into_owned(),
-                                    stored: stored.to_string_lossy().into_owned(),
-                                    mode,
-                                }))
-                            })
-                        });
-                    (r, None)
-                }
-                Pending::Block(a) => {
-                    let mut list: Vec<IpAddr> =
-                        blocked.iter().filter_map(|b| b.parse().ok()).collect();
-                    if !list.contains(&a) {
-                        list.push(a);
-                    }
-                    let r = firewall::apply(&list).map(|()| {
-                        Some(entry_of(Action::Block {
-                            address: a.to_string(),
-                        }))
-                    });
-                    (r, None)
-                }
-                Pending::Undo(target) => {
-                    let r = match journal
-                        .iter()
-                        .find(|e| e.id == target)
-                        .map(|e| e.action.clone())
-                    {
-                        Some(Action::Pause { pid, start, .. }) => {
-                            process::signal(pid, &start, Signal::Continue)
-                        }
-                        Some(Action::Quarantine {
-                            original,
-                            stored,
-                            mode,
-                        }) => quarantine::restore(
-                            std::path::Path::new(&original),
-                            std::path::Path::new(&stored),
-                            mode,
-                        ),
-                        Some(Action::Block { address }) => {
-                            let list: Vec<IpAddr> = blocked
-                                .iter()
-                                .filter(|b| **b != address)
-                                .filter_map(|b| b.parse().ok())
-                                .collect();
-                            firewall::apply(&list)
-                        }
-                        Some(Action::End { .. }) => Err("ending a process cannot be undone".into()),
-                        None => Err("that entry is not in the journal".into()),
-                    };
-                    (r.map(|()| None), Some(target))
-                }
-            };
-            let ok = result.is_ok();
-            let _ = tx.send(Msg::Done(result, if ok { undone } else { None }));
+            let _ = tx.send(Msg::Done(act(p, booted)));
             wake.request_repaint();
         });
     }
@@ -329,33 +226,18 @@ impl App {
         while let Ok(msg) = self.rx.try_recv() {
             match msg {
                 Msg::Looked(r) => self.looked = Some(r),
-                Msg::Done(r, undone) => {
+                Msg::Done(r) => {
                     self.busy = false;
-                    match r {
-                        Ok(entry) => {
-                            if let Some(id) = undone
-                                && let Some(e) = self.journal.iter_mut().find(|e| e.id == id)
-                            {
-                                e.undone = true;
-                            }
-                            let text = entry
-                                .as_ref()
-                                .map(|e| e.action.text())
-                                .unwrap_or_else(|| "Undone.".into());
-                            if let Some(e) = entry {
-                                self.journal.push(e);
-                            }
-                            self.note = Some(match journal::save(&self.journal) {
-                                Ok(()) => Ok(text),
-                                Err(e) => {
-                                    Err(format!("{text}, but the journal could not be saved: {e}"))
-                                }
-                            });
-                            if !self.pid.is_empty() {
-                                self.look();
-                            }
+                    self.note = Some(match r {
+                        Ok((text, Ok(journal))) => {
+                            self.journal = journal;
+                            Ok(text)
                         }
-                        Err(e) => self.note = Some(Err(e)),
+                        Ok((text, Err(e))) => Err(format!("{text}, but {e}")),
+                        Err(e) => Err(e),
+                    });
+                    if !self.pid.is_empty() {
+                        self.look();
                     }
                 }
             }
@@ -503,6 +385,8 @@ impl App {
                                 ui.label(e.action.text());
                                 if e.undone {
                                     ui.weak("undone");
+                                } else if journal::ended_by_restart(e, self.booted) {
+                                    ui.weak("ended when this Mac restarted");
                                 } else if e.action.can_undo() {
                                     let label = match e.action {
                                         Action::Quarantine { .. } => "Restore…",
@@ -567,6 +451,123 @@ impl App {
             None => {}
         }
     }
+}
+
+/// Does what the dialog confirmed and writes it in the journal. Runs programs: call it on a thread.
+fn act(p: Pending, booted: i64) -> Result<(String, Result<Vec<Entry>, String>), String> {
+    let root = journal::dir().ok_or("no home folder")?;
+    // Written once before anything happens: what could not be recorded is not done.
+    let journal = journal::update(&root, |_| {})?;
+    let id = journal::next_id(&journal);
+    let at = now();
+    let blocked = journal::blocked(&journal, booted);
+    let entry_of = |action: Action| Entry {
+        id,
+        at,
+        action,
+        undone: false,
+    };
+    let (result, undone) = match p {
+        Pending::Signal(d, pr) => {
+            let sig = match d {
+                Do::Pause => Signal::Stop,
+                Do::Resume => Signal::Continue,
+                Do::End => Signal::Terminate,
+                _ => Signal::Kill,
+            };
+            let r = process::signal(pr.pid, &pr.start, sig).map(|()| match d {
+                Do::Pause => Some(entry_of(Action::Pause {
+                    pid: pr.pid,
+                    start: pr.start.clone(),
+                    name: pr.name.clone(),
+                })),
+                Do::End | Do::ForceEnd => Some(entry_of(Action::End {
+                    pid: pr.pid,
+                    start: pr.start.clone(),
+                    name: pr.name.clone(),
+                    force: d == Do::ForceEnd,
+                })),
+                _ => None,
+            });
+            // Resuming by hand undoes the pause of that process, if Contain made it.
+            let undone = (d == Do::Resume)
+                        .then(|| {
+                            journal.iter().rev().find(|e| {
+                                !e.undone
+                                    && matches!(&e.action, Action::Pause { pid, start, .. } if *pid == pr.pid && *start == pr.start)
+                            })
+                        })
+                        .flatten()
+                        .map(|e| e.id);
+            (r, undone)
+        }
+        Pending::Quarantine(path) => {
+            let r = quarantine::put(&root, id, &path).map(|(stored, mode)| {
+                Some(entry_of(Action::Quarantine {
+                    original: path.to_string_lossy().into_owned(),
+                    stored: stored.to_string_lossy().into_owned(),
+                    mode,
+                }))
+            });
+            (r, None)
+        }
+        Pending::Block(a) => {
+            let mut list: Vec<IpAddr> = blocked.iter().filter_map(|b| b.parse().ok()).collect();
+            if !list.contains(&a) {
+                list.push(a);
+            }
+            let r = firewall::apply(&list).map(|()| {
+                Some(entry_of(Action::Block {
+                    address: a.to_string(),
+                }))
+            });
+            (r, None)
+        }
+        Pending::Undo(target) => {
+            let r = match journal
+                .iter()
+                .find(|e| e.id == target)
+                .map(|e| e.action.clone())
+            {
+                Some(Action::Pause { pid, start, .. }) => {
+                    process::signal(pid, &start, Signal::Continue)
+                }
+                Some(Action::Quarantine {
+                    original,
+                    stored,
+                    mode,
+                }) => quarantine::restore(
+                    std::path::Path::new(&original),
+                    std::path::Path::new(&stored),
+                    mode,
+                ),
+                Some(Action::Block { address }) => {
+                    let list: Vec<IpAddr> = blocked
+                        .iter()
+                        .filter(|b| **b != address)
+                        .filter_map(|b| b.parse().ok())
+                        .collect();
+                    firewall::apply(&list)
+                }
+                Some(Action::End { .. }) => Err("ending a process cannot be undone".into()),
+                None => Err("that entry is not in the journal".into()),
+            };
+            (r.map(|()| None), Some(target))
+        }
+    };
+    let entry = result?;
+    let text = entry
+        .as_ref()
+        .map_or("Undone.".into(), |e: &Entry| e.action.text());
+    let saved = journal::update(&root, |j| {
+        if let Some(id) = undone {
+            journal::undo(j, id);
+        }
+        if let Some(e) = entry {
+            journal::add(j, e);
+        }
+    });
+    Ok((text, saved))
 }
 
 fn now() -> i64 {
