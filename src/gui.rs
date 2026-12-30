@@ -96,6 +96,19 @@ fn explain(p: &Pending, journal: &[Entry]) -> (String, String) {
     }
 }
 
+/// The dialog's button names the action it starts.
+fn verb(p: &Pending) -> &'static str {
+    match p {
+        Pending::Signal(Do::Pause, _) => "Pause",
+        Pending::Signal(Do::Resume, _) => "Resume",
+        Pending::Signal(Do::ForceEnd, _) => "Force End",
+        Pending::Signal(..) => "End",
+        Pending::Quarantine(_) => "Quarantine",
+        Pending::Block(_) => "Block",
+        Pending::Undo(_) => "Undo",
+    }
+}
+
 enum Msg {
     Looked(Result<Proc, String>),
     /// An action done: what was done, and the journal with it, or why that could not be saved.
@@ -429,10 +442,10 @@ impl App {
                 let danger = matches!(p, Pending::Signal(Do::End | Do::ForceEnd, _));
                 let go = if danger {
                     egui::Button::new(
-                        egui::RichText::new("Do It").color(ui.visuals().error_fg_color),
+                        egui::RichText::new(verb(&p)).color(ui.visuals().error_fg_color),
                     )
                 } else {
-                    egui::Button::new("Do It")
+                    egui::Button::new(verb(&p))
                 };
                 if ui.add(go).clicked() {
                     decided = Some(true);
@@ -689,6 +702,17 @@ mod tests {
             name: "agent".into(),
             stopped,
         }
+    }
+
+    #[test]
+    fn the_button_names_the_action() {
+        assert_eq!(verb(&Pending::Signal(Do::Pause, proc(false))), "Pause");
+        assert_eq!(verb(&Pending::Signal(Do::End, proc(false))), "End");
+        assert_eq!(
+            verb(&Pending::Signal(Do::ForceEnd, proc(false))),
+            "Force End"
+        );
+        assert_eq!(verb(&Pending::Undo(1)), "Undo");
     }
 
     #[test]

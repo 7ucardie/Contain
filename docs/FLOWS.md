@@ -10,7 +10,7 @@ flowchart TD
     B --> C["Pause, Resume, End, Force End,<br/>Quarantine or Block…"]
     C --> D["The dialog: what happens,<br/>and whether it can be undone"]
     D -- "Cancel" --> E["Nothing happens"]
-    D -- "Do It" --> F{"Still the same process?"}
+    D -- "the action by name:<br/>Pause, Block…" --> F{"Still the same process?"}
     F -- "no: the pid is another program" --> G["Refused, nothing done"]
     F -- "yes" --> H["Done, on a thread"]
     H --> I["A line in the journal"]
