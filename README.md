@@ -81,7 +81,7 @@ cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo
 
 ## Part of the Patina suite
 
-Contain works on its own, and is one of the apps of the [Patina suite](https://7ucardie.github.io/Patina/):
+Contain works on its own, and is one of the apps of the [Patina suite](https://patinasuite.app/):
 Redline (processes), RustDU (disk), Hangar (AI coding projects), Ignition (startup items), Spare
 (backups), Relay (network), Scout (what stands out), Lookout (other computers and clusters) and
 Contain (acting, after asking). [Patina](https://github.com/7ucardie/Patina) runs them in one window,
